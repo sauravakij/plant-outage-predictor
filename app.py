@@ -19,28 +19,29 @@ def load_models():
 duration_model, next_outage_model = load_models()
 
 # --- 3. GET LIVE WEATHER DATA ---
-# This automatically gets the current weather at your plant in Narayanganj
 def get_current_weather():
-    url = "https://api.open-meteo.com/v1/forecast"
-    params = {
-        "latitude": 23.6253,
-        "longitude": 90.5146,
-        "current": ["temperature_2m", "relative_humidity_2m", "precipitation"],
-        "timezone": "Asia/Dhaka"
-    }
-    response = requests.get(url, params=params).json()
-    return response['current']
+    try:
+        url = "https://api.open-meteo.com/v1/forecast"
+        params = {
+            "latitude": 23.6253,
+            "longitude": 90.5146,
+            "current": ["temperature_2m", "relative_humidity_2m", "precipitation"],
+            "timezone": "Asia/Dhaka"
+        }
+        response = requests.get(url, params=params)
+        response.raise_for_status() # Checks for errors like the 403 block
+        data = response.json()
+        return data['current']['temperature_2m'], data['current']['relative_humidity_2m'], data['current']['precipitation']
+    except Exception as e:
+        # SAFETY NET: If the free API blocks the Cloud server, use these average backups
+        return 30.0, 70.0, 0.0
 
-current_weather = get_current_weather()
-temp = current_weather['temperature_2m']
-hum = current_weather['relative_humidity_2m']
-precip = current_weather['precipitation']
+temp, hum, precip = get_current_weather()
 
 # Get current time clues
 now = datetime.datetime.now()
 hour_of_day = now.hour
 day_of_week = now.weekday()
-
 # --- 4. MAKE PREDICTIONS ---
 # Predict Duration if an outage happened right now
 dur_input = pd.DataFrame([[hour_of_day, day_of_week, temp, hum, precip]], 
